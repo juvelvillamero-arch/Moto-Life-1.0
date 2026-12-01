@@ -1,0 +1,6 @@
+{
+  "name": "MOTO LIFE – Godot 4 Engineering Workbench",
+  "description": "Godot 4.3+ project files, motorcycle physics telemetry bench, and Android setup companion for MOTO LIFE – Philippines Motorcycle Simulator (Phase 1).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

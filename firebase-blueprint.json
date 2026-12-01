@@ -1,0 +1,1473 @@
+{
+  "entities": {
+    "PlayerPublicProfile": {
+      "title": "PlayerPublicProfile",
+      "description": "Public non-PII rider identity and garage summary for MOTO LIFE.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this rider profile.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "description": "Unique immutable MOTO LIFE Player ID (e.g., ML-4A9C-7E12).",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "riderTag": {
+          "type": "string",
+          "description": "Display callsign chosen by the player.",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$"
+        },
+        "activeBikeId": {
+          "type": "string",
+          "description": "Currently selected motorcycle model identifier.",
+          "enum": [
+            "kalye_125",
+            "beat_110",
+            "aero_155",
+            "adv_160",
+            "nmax_155_gt",
+            "xmax_300",
+            "barako_175",
+            "kalye_200_nk",
+            "bullets_150",
+            "kubo_125",
+            "sniper_155",
+            "raider_150",
+            "mx_250",
+            "lahar_450_mx",
+            "gp_150",
+            "r3_320",
+            "ninja_250_4",
+            "super_600_gp"
+          ]
+        },
+        "bestDrag402s": {
+          "type": "number",
+          "description": "Best recorded 402m drag elapsed time in seconds (0 if unrecorded)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the rider profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest profile update."
+        }
+      },
+      "required": [
+        "uid",
+        "playerId",
+        "riderTag",
+        "activeBikeId",
+        "bestDrag402s",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerPrivateAccount": {
+      "title": "PlayerPrivateAccount",
+      "description": "Private PII-isolated Google account record and synced garage metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this private account.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified Google account email address.",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Account display name from Google profile.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL from Google profile.",
+          "maxLength": 512
+        },
+        "playerId": {
+          "type": "string",
+          "description": "Unique immutable MOTO LIFE Player ID linked to this account.",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Account role, strictly fixed to player on client creation.",
+          "enum": ["player"]
+        },
+        "mcBalance": {
+          "type": "number",
+          "description": "Synced integer MOTO CASH workshop balance."
+        },
+        "ownedBikes": {
+          "type": "array",
+          "description": "Bounded list (1 to 32 entries) of unlocked motorcycle IDs."
+        },
+        "syncedFromDevice": {
+          "type": "string",
+          "description": "Platform identifier for the latest sync source.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account was first registered."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest account update."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoUrl",
+        "playerId",
+        "role",
+        "mcBalance",
+        "ownedBikes",
+        "syncedFromDevice",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "McLedgerEntry": {
+      "title": "McLedgerEntry",
+      "description": "Immutable integer MOTO CASH wallet ledger entry atomically linked to players_private.mcBalance.",
+      "type": "object",
+      "properties": {
+        "txId": {
+          "type": "string",
+          "description": "Idempotent transaction identifier.",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this wallet entry.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "description": "MOTO LIFE Player ID for this wallet entry.",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "txType": {
+          "type": "string",
+          "description": "Ledger transaction category.",
+          "enum": [
+            "RACE_REWARD",
+            "BIKE_PURCHASE",
+            "PART_PURCHASE",
+            "PART_SALE",
+            "DAILY_BONUS",
+            "OFFLINE_SYNC",
+            "LOAD_VERIFIED",
+            "ADMIN_CORRECTION"
+          ]
+        },
+        "amount": {
+          "type": "number",
+          "description": "Signed integer MC delta (-500000 to +500000, non-zero)."
+        },
+        "balanceBefore": {
+          "type": "number",
+          "description": "Integer MC balance immediately prior to transaction."
+        },
+        "balanceAfter": {
+          "type": "number",
+          "description": "Integer MC balance immediately after transaction (balanceBefore + amount)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable reason for the MC movement.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "sourceDevice": {
+          "type": "string",
+          "description": "Client platform originating this entry.",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when ledger entry was recorded."
+        }
+      },
+      "required": [
+        "txId",
+        "uid",
+        "playerId",
+        "txType",
+        "amount",
+        "balanceBefore",
+        "balanceAfter",
+        "description",
+        "sourceDevice",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Role-based administrator registry document keyed by Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "super_admin"]
+        },
+        "grantedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "role", "grantedByUid", "createdAt", "updatedAt"]
+    },
+    "EconomyRateVersion": {
+      "title": "EconomyRateVersion",
+      "description": "Immutable versioned PHP-to-MC conversion rate configuration.",
+      "type": "object",
+      "properties": {
+        "versionId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "versionNumber": {
+          "type": "number"
+        },
+        "phpToMcRate": {
+          "type": "number"
+        },
+        "minLoadPhp": {
+          "type": "number"
+        },
+        "maxLoadPhp": {
+          "type": "number"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdByEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "versionId",
+        "versionNumber",
+        "phpToMcRate",
+        "minLoadPhp",
+        "maxLoadPhp",
+        "notes",
+        "createdByUid",
+        "createdByEmail",
+        "createdAt"
+      ]
+    },
+    "EconomyActiveConfig": {
+      "title": "EconomyActiveConfig",
+      "description": "Pointer to the currently active PHP-to-MC conversion rate version.",
+      "type": "object",
+      "properties": {
+        "activeVersionId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "versionNumber": {
+          "type": "number"
+        },
+        "phpToMcRate": {
+          "type": "number"
+        },
+        "minLoadPhp": {
+          "type": "number"
+        },
+        "maxLoadPhp": {
+          "type": "number"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "activeVersionId",
+        "versionNumber",
+        "phpToMcRate",
+        "minLoadPhp",
+        "maxLoadPhp",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    },
+    "LoadRequest": {
+      "title": "LoadRequest",
+      "description": "Player manual payment load submission awaiting Admin verification.",
+      "type": "object",
+      "properties": {
+        "requestId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "riderTag": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["GCASH", "MAYA", "BANK_TRANSFER"]
+        },
+        "referenceNumber": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 48,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phpAmount": {
+          "type": "number"
+        },
+        "rateVersionId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "phpToMcRate": {
+          "type": "number"
+        },
+        "expectedMcAmount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "APPROVED", "REJECTED"]
+        },
+        "reviewedByUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewNote": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "requestId",
+        "uid",
+        "playerId",
+        "riderTag",
+        "paymentMethod",
+        "referenceNumber",
+        "phpAmount",
+        "rateVersionId",
+        "phpToMcRate",
+        "expectedMcAmount",
+        "status",
+        "reviewedByUid",
+        "reviewNote",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable audit trail for admin role changes, rate publishes, load verifications, and wallet corrections.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "APPROVE_LOAD",
+            "REJECT_LOAD",
+            "PUBLISH_RATE",
+            "WALLET_CORRECTION",
+            "GRANT_ADMIN",
+            "REVOKE_ADMIN"
+          ]
+        },
+        "adminUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "adminEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254
+        },
+        "targetUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetPlayerId": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "deltaMc": {
+          "type": "number"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "logId",
+        "action",
+        "adminUid",
+        "adminEmail",
+        "targetUid",
+        "targetPlayerId",
+        "deltaMc",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "InventoryItem": {
+      "title": "InventoryItem",
+      "description": "Owned motorcycle or aftermarket upgrade component stored in a player's workshop inventory.",
+      "type": "object",
+      "properties": {
+        "itemId": {
+          "type": "string",
+          "description": "Motorcycle ID or aftermarket part ID.",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID owning this inventory item.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "itemKind": {
+          "type": "string",
+          "description": "Item category kind.",
+          "enum": ["BIKE", "PART"]
+        },
+        "category": {
+          "type": "string",
+          "description": "Bike class or part slot label.",
+          "minLength": 2,
+          "maxLength": 32
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Human-readable bike or part name.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "priceMc": {
+          "type": "number",
+          "description": "Purchase price in integer MOTO CASH (0 for starter bikes)."
+        },
+        "acquiredVia": {
+          "type": "string",
+          "description": "Acquisition channel.",
+          "enum": ["STARTER", "DEALERSHIP", "WORKSHOP"]
+        },
+        "txId": {
+          "type": "string",
+          "description": "Linked mc_ledger transaction ID for paid purchases (empty for STARTER).",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when item was added to inventory."
+        }
+      },
+      "required": [
+        "itemId",
+        "uid",
+        "itemKind",
+        "category",
+        "displayName",
+        "priceMc",
+        "acquiredVia",
+        "txId",
+        "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Server-validated personal-best record per rider per track/distance discipline.",
+      "type": "object",
+      "properties": {
+        "entryId": {
+          "type": "string",
+          "description": "Deterministic record ID formatted as {uid}_{boardKey}.",
+          "minLength": 4,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "riderTag": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$"
+        },
+        "boardKey": {
+          "type": "string",
+          "enum": [
+            "DRAG_201",
+            "DRAG_402",
+            "DRAG_805",
+            "DRAG_1000",
+            "DRAG_2000",
+            "MX_PAMPANGA",
+            "MX_CORDILLERA",
+            "GP_CLARK",
+            "GP_BATANGAS"
+          ]
+        },
+        "bikeId": {
+          "type": "string",
+          "enum": [
+            "kalye_125",
+            "beat_110",
+            "aero_155",
+            "adv_160",
+            "nmax_155_gt",
+            "xmax_300",
+            "barako_175",
+            "kalye_200_nk",
+            "bullets_150",
+            "kubo_125",
+            "sniper_155",
+            "raider_150",
+            "mx_250",
+            "lahar_450_mx",
+            "gp_150",
+            "r3_320",
+            "ninja_250_4",
+            "super_600_gp"
+          ]
+        },
+        "bestTimeS": {
+          "type": "number",
+          "description": "Validated best elapsed time in seconds (4.0s to 900.0s)."
+        },
+        "trapSpeedKmh": {
+          "type": "number",
+          "description": "Peak or finish trap speed in km/h (20 to 280 km/h)."
+        },
+        "reactionTimeS": {
+          "type": "number",
+          "description": "Starting light reaction time in seconds (0 for rolling circuit starts)."
+        },
+        "sourceMode": {
+          "type": "string",
+          "enum": ["ONLINE_ROOM", "SOLO_TRIAL", "GODOT_SYNC"]
+        },
+        "verifiedRoomCode": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "entryId",
+        "uid",
+        "playerId",
+        "riderTag",
+        "boardKey",
+        "bikeId",
+        "bestTimeS",
+        "trapSpeedKmh",
+        "reactionTimeS",
+        "sourceMode",
+        "verifiedRoomCode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MultiplayerRoomRecord": {
+      "title": "MultiplayerRoomRecord",
+      "description": "Authoritative multiplayer lobby directory document supporting public lobbies and private friend rooms.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostPlayerId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "hostRiderTag": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["DRAG_1V1", "DRAG_ROOM", "MOTOCROSS", "CIRCUIT_GP"]
+        },
+        "boardKey": {
+          "type": "string",
+          "enum": [
+            "DRAG_201",
+            "DRAG_402",
+            "DRAG_805",
+            "DRAG_1000",
+            "DRAG_2000",
+            "MX_PAMPANGA",
+            "MX_CORDILLERA",
+            "GP_CLARK",
+            "GP_BATANGAS"
+          ]
+        },
+        "trackLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "distanceM": {
+          "type": "number"
+        },
+        "laps": {
+          "type": "number"
+        },
+        "isPrivate": {
+          "type": "boolean"
+        },
+        "maxPlayers": {
+          "type": "number"
+        },
+        "playerCount": {
+          "type": "number"
+        },
+        "betAmountMc": {
+          "type": "number"
+        },
+        "payoutMode": {
+          "type": "string",
+          "enum": ["WINNER_ALL", "TOP_2", "TOP_3", "TOP_4"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["OPEN", "COUNTDOWN", "RACING", "FINISHED", "CLOSED"]
+        },
+        "enetHost": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "enetPort": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomId",
+        "roomCode",
+        "hostUid",
+        "hostPlayerId",
+        "hostRiderTag",
+        "mode",
+        "boardKey",
+        "trackLabel",
+        "distanceM",
+        "laps",
+        "isPrivate",
+        "maxPlayers",
+        "playerCount",
+        "betAmountMc",
+        "payoutMode",
+        "status",
+        "enetHost",
+        "enetPort",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MultiplayerRoomPlayer": {
+      "title": "MultiplayerRoomPlayer",
+      "description": "Participant state, ready status, bike build appearance, and live race telemetry under /multiplayer_rooms/{roomId}/players/{uid}.",
+      "type": "object",
+      "properties": {
+        "roomId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "riderTag": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$"
+        },
+        "bikeId": {
+          "type": "string",
+          "enum": [
+            "kalye_125",
+            "beat_110",
+            "aero_155",
+            "adv_160",
+            "nmax_155_gt",
+            "xmax_300",
+            "barako_175",
+            "kalye_200_nk",
+            "bullets_150",
+            "kubo_125",
+            "sniper_155",
+            "raider_150",
+            "mx_250",
+            "lahar_450_mx",
+            "gp_150",
+            "r3_320",
+            "ninja_250_4",
+            "super_600_gp"
+          ]
+        },
+        "primaryHex": { "type": "string", "minLength": 3, "maxLength": 12 },
+        "accentHex": { "type": "string", "minLength": 3, "maxLength": 12 },
+        "rimHex": { "type": "string", "minLength": 3, "maxLength": 12 },
+        "livery": { "type": "number" },
+        "mcBalance": { "type": "number" },
+        "ready": { "type": "boolean" },
+        "mapLoaded": {
+          "type": "boolean",
+          "description": "True once the rider client finished loading the 3D track or drag strip scene."
+        },
+        "progressM": { "type": "number" },
+        "speedKmh": { "type": "number" },
+        "rpm": { "type": "number" },
+        "lap": { "type": "number" },
+        "posX": { "type": "number" },
+        "posY": { "type": "number" },
+        "posZ": { "type": "number" },
+        "yaw": { "type": "number" },
+        "finishTimeS": { "type": "number" },
+        "trapSpeedKmh": { "type": "number" },
+        "reactionTimeS": { "type": "number" },
+        "falseStart": { "type": "boolean" },
+        "joinedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "roomId",
+        "uid",
+        "playerId",
+        "riderTag",
+        "bikeId",
+        "primaryHex",
+        "accentHex",
+        "rimHex",
+        "livery",
+        "mcBalance",
+        "ready",
+        "mapLoaded",
+        "progressM",
+        "speedKmh",
+        "rpm",
+        "lap",
+        "posX",
+        "posY",
+        "posZ",
+        "yaw",
+        "finishTimeS",
+        "trapSpeedKmh",
+        "reactionTimeS",
+        "falseStart",
+        "joinedAt",
+        "updatedAt"
+      ]
+    },
+    "RoomInvite": {
+      "title": "RoomInvite",
+      "description": "Direct friend room invitation stored in Firestore for cross-device online racing.",
+      "type": "object",
+      "properties": {
+        "inviteId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 264,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 12,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "fromUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromPlayerId": { "type": "string", "minLength": 12, "maxLength": 16, "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$" },
+        "fromRiderTag": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-zA-Z0-9 _\\-]+$" },
+        "toUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "trackLabel": { "type": "string", "minLength": 2, "maxLength": 48 },
+        "mode": { "type": "string", "enum": ["DRAG_1V1", "DRAG_ROOM", "MOTOCROSS", "CIRCUIT_GP"] },
+        "betAmountMc": { "type": "number" },
+        "status": { "type": "string", "enum": ["PENDING", "ACCEPTED", "DECLINED"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "inviteId",
+        "roomId",
+        "roomCode",
+        "fromUid",
+        "fromPlayerId",
+        "fromRiderTag",
+        "toUid",
+        "trackLabel",
+        "mode",
+        "betAmountMc",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PlayerDirectoryEntry": {
+      "title": "PlayerDirectoryEntry",
+      "description": "Exact-key Player ID lookup index for finding friends without list scraping or exposing PII.",
+      "type": "object",
+      "properties": {
+        "playerId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "riderTag": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$"
+        },
+        "activeBikeId": {
+          "type": "string",
+          "enum": [
+            "kalye_125",
+            "beat_110",
+            "aero_155",
+            "adv_160",
+            "nmax_155_gt",
+            "xmax_300",
+            "barako_175",
+            "kalye_200_nk",
+            "bullets_150",
+            "kubo_125",
+            "sniper_155",
+            "raider_150",
+            "mx_250",
+            "lahar_450_mx",
+            "gp_150",
+            "r3_320",
+            "ninja_250_4",
+            "super_600_gp"
+          ]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["playerId", "uid", "riderTag", "activeBikeId", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Directed friend invitation keyed deterministically as {fromUid}_to_{toUid}.",
+      "type": "object",
+      "properties": {
+        "reqId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 264,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromPlayerId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "fromRiderTag": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$"
+        },
+        "toUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "toPlayerId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "toRiderTag": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PENDING", "ACCEPTED", "DECLINED"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "reqId",
+        "fromUid",
+        "fromPlayerId",
+        "fromRiderTag",
+        "toUid",
+        "toPlayerId",
+        "toRiderTag",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendLink": {
+      "title": "FriendLink",
+      "description": "Accepted bidirectional friendship entry stored under /players_public/{uid}/friends/{friendUid}.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "riderTag": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 24,
+          "pattern": "^[a-zA-Z0-9 _\\-]+$"
+        },
+        "activeBikeId": {
+          "type": "string",
+          "enum": [
+            "kalye_125",
+            "beat_110",
+            "aero_155",
+            "adv_160",
+            "nmax_155_gt",
+            "xmax_300",
+            "barako_175",
+            "kalye_200_nk",
+            "bullets_150",
+            "kubo_125",
+            "sniper_155",
+            "raider_150",
+            "mx_250",
+            "lahar_450_mx",
+            "gp_150",
+            "r3_320",
+            "ninja_250_4",
+            "super_600_gp"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "friendUid", "playerId", "riderTag", "activeBikeId", "createdAt"]
+    },
+    "MatchLog": {
+      "title": "MatchLog",
+      "description": "Completed race history record (Drag, Motocross, Circuit GP across Solo, LAN, and Cloud) stored privately per rider.",
+      "type": "object",
+      "properties": {
+        "matchId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerId": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$"
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "DRAG_SOLO",
+            "DRAG_LAN",
+            "DRAG_CLOUD",
+            "MOTOCROSS_SOLO",
+            "MOTOCROSS_LAN",
+            "MOTOCROSS_CLOUD",
+            "CIRCUIT_SOLO",
+            "CIRCUIT_LAN",
+            "CIRCUIT_CLOUD"
+          ]
+        },
+        "trackLabel": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64
+        },
+        "bikeId": {
+          "type": "string",
+          "enum": [
+            "kalye_125",
+            "beat_110",
+            "aero_155",
+            "adv_160",
+            "nmax_155_gt",
+            "xmax_300",
+            "barako_175",
+            "kalye_200_nk",
+            "bullets_150",
+            "kubo_125",
+            "sniper_155",
+            "raider_150",
+            "mx_250",
+            "lahar_450_mx",
+            "gp_150",
+            "r3_320",
+            "ninja_250_4",
+            "super_600_gp"
+          ]
+        },
+        "roomCode": {
+          "type": "string",
+          "maxLength": 16
+        },
+        "rank": {
+          "type": "number"
+        },
+        "playerCount": {
+          "type": "number"
+        },
+        "won": {
+          "type": "boolean"
+        },
+        "falseStart": {
+          "type": "boolean"
+        },
+        "elapsedTimeS": {
+          "type": "number"
+        },
+        "trapSpeedKmh": {
+          "type": "number"
+        },
+        "betMc": {
+          "type": "number"
+        },
+        "prizeMc": {
+          "type": "number"
+        },
+        "netMc": {
+          "type": "number"
+        },
+        "opponentsSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "matchId",
+        "uid",
+        "playerId",
+        "mode",
+        "trackLabel",
+        "bikeId",
+        "roomCode",
+        "rank",
+        "playerCount",
+        "won",
+        "falseStart",
+        "elapsedTimeS",
+        "trapSpeedKmh",
+        "betMc",
+        "prizeMc",
+        "netMc",
+        "opponentsSummary",
+        "createdAt"
+      ]
+    },
+    "AndroidReleaseConfig": {
+      "title": "AndroidReleaseConfig",
+      "description": "Published Android tester APK download URL and release notes managed by Admins.",
+      "type": "object",
+      "properties": {
+        "docId": {
+          "type": "string",
+          "description": "Fixed release document identifier ('android').",
+          "enum": ["android"]
+        },
+        "versionLabel": {
+          "type": "string",
+          "description": "Human-readable tester build version label (e.g., v1.0.0-tester).",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9._\\- ]+$"
+        },
+        "apkUrl": {
+          "type": "string",
+          "description": "HTTPS download link to the compiled MOTO LIFE Android APK.",
+          "maxLength": 512,
+          "pattern": "^(|https://.*)$"
+        },
+        "testerNotes": {
+          "type": "string",
+          "description": "Optional install or testing notes shown to phone testers.",
+          "maxLength": 240
+        },
+        "updatedByUid": {
+          "type": "string",
+          "description": "Firebase UID of the Admin who updated this release pointer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest release link update."
+        }
+      },
+      "required": [
+        "docId",
+        "versionLabel",
+        "apkUrl",
+        "testerNotes",
+        "updatedByUid",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/players_public/{uid}": {
+      "schema": {
+        "$ref": "#/entities/PlayerPublicProfile"
+      },
+      "description": "Public non-PII rider identity cards keyed by Firebase UID."
+    },
+    "/players_public/{uid}/friends/{friendUid}": {
+      "schema": {
+        "$ref": "#/entities/FriendLink"
+      },
+      "description": "Accepted friends list for a rider, writable only upon accepted friend request."
+    },
+    "/player_directory/{playerId}": {
+      "schema": {
+        "$ref": "#/entities/PlayerDirectoryEntry"
+      },
+      "description": "Exact-key Player ID lookup directory (get-only, list denied) for adding friends."
+    },
+    "/friend_requests/{reqId}": {
+      "schema": {
+        "$ref": "#/entities/FriendRequest"
+      },
+      "description": "Directed friend requests keyed by {fromUid}_to_{toUid}."
+    },
+    "/players_private/{uid}": {
+      "schema": {
+        "$ref": "#/entities/PlayerPrivateAccount"
+      },
+      "description": "Owner-only PII and garage sync state keyed by Firebase UID."
+    },
+    "/players_private/{uid}/mc_ledger/{txId}": {
+      "schema": {
+        "$ref": "#/entities/McLedgerEntry"
+      },
+      "description": "Immutable owner-only integer MOTO CASH transaction ledger."
+    },
+    "/players_private/{uid}/inventory/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/InventoryItem"
+      },
+      "description": "Owner-only owned motorcycles and aftermarket parts inventory receipts."
+    },
+    "/players_private/{uid}/match_logs/{matchId}": {
+      "schema": {
+        "$ref": "#/entities/MatchLog"
+      },
+      "description": "Owner-only race match history logs with bet stakes and payouts."
+    },
+    "/admins/{uid}": {
+      "schema": {
+        "$ref": "#/entities/AdminUser"
+      },
+      "description": "Super Admin and Admin role registry."
+    },
+    "/economy_rate_versions/{versionId}": {
+      "schema": {
+        "$ref": "#/entities/EconomyRateVersion"
+      },
+      "description": "Immutable PHP-to-MC conversion rate version history."
+    },
+    "/economy_config/{docId}": {
+      "schema": {
+        "$ref": "#/entities/EconomyActiveConfig"
+      },
+      "description": "Active PHP-to-MC rate pointer document (docId = 'active')."
+    },
+    "/load_requests/{requestId}": {
+      "schema": {
+        "$ref": "#/entities/LoadRequest"
+      },
+      "description": "Manual payment load verification requests submitted by players."
+    },
+    "/admin_audit_logs/{logId}": {
+      "schema": {
+        "$ref": "#/entities/AdminAuditLog"
+      },
+      "description": "Immutable administrative audit trail."
+    },
+    "/leaderboard_entries/{entryId}": {
+      "schema": {
+        "$ref": "#/entities/LeaderboardEntry"
+      },
+      "description": "Server-validated personal-best records per track/distance board."
+    },
+    "/multiplayer_rooms/{roomId}": {
+      "schema": {
+        "$ref": "#/entities/MultiplayerRoomRecord"
+      },
+      "description": "Authoritative multiplayer lobby registry for public lobbies and private friend rooms."
+    },
+    "/multiplayer_rooms/{roomId}/players/{uid}": {
+      "schema": {
+        "$ref": "#/entities/MultiplayerRoomPlayer"
+      },
+      "description": "Per-player ready state, bike visuals, and live telemetry inside a Cloud multiplayer room."
+    },
+    "/room_invites/{inviteId}": {
+      "schema": {
+        "$ref": "#/entities/RoomInvite"
+      },
+      "description": "Direct friend invitations to join Cloud multiplayer rooms."
+    },
+    "/release_config/{docId}": {
+      "schema": {
+        "$ref": "#/entities/AndroidReleaseConfig"
+      },
+      "description": "Published Android tester APK distribution link and build metadata (docId = 'android')."
+    }
+  }
+}

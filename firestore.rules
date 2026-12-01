@@ -1,0 +1,1117 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isBootstrapSuperAdmin() {
+      return isVerified() && request.auth.token.email == 'juvelvillamero@gmail.com';
+    }
+
+    function isSuperAdmin() {
+      return isBootstrapSuperAdmin()
+        || (isVerified()
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+          && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == 'super_admin');
+    }
+
+    function isAdmin() {
+      return isSuperAdmin()
+        || (isVerified()
+          && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidFriendReqId(id) {
+      return id is string && id.size() >= 6 && id.size() <= 264 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidPlayerId(pid) {
+      return pid is string && pid.size() >= 12 && pid.size() <= 16 && pid.matches('^ML-[A-Z0-9]{4}-[A-Z0-9]{4}$');
+    }
+
+    function isValidBikeId(bikeId) {
+      return bikeId is string
+        && bikeId.size() >= 1
+        && bikeId.size() <= 32
+        && bikeId in [
+          'kalye_125', 'beat_110', 'aero_155', 'adv_160', 'nmax_155_gt', 'xmax_300',
+          'barako_175', 'kalye_200_nk', 'bullets_150', 'kubo_125', 'sniper_155', 'raider_150',
+          'mx_250', 'lahar_450_mx', 'gp_150', 'r3_320', 'ninja_250_4', 'super_600_gp'
+        ];
+    }
+
+    function isStarterBikeId(bikeId) {
+      return bikeId in ['kalye_125', 'aero_155', 'bullets_150', 'mx_250', 'gp_150'];
+    }
+
+    function isValidBoardKey(boardKey) {
+      return boardKey is string
+        && boardKey.size() >= 4
+        && boardKey.size() <= 24
+        && boardKey in ['DRAG_201', 'DRAG_402', 'DRAG_805', 'DRAG_1000', 'DRAG_2000', 'MX_PAMPANGA', 'MX_CORDILLERA', 'GP_CLARK', 'GP_BATANGAS'];
+    }
+
+    function isValidPlayerPublic(data) {
+      return data.keys().hasAll(['uid', 'playerId', 'riderTag', 'activeBikeId', 'bestDrag402s', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'playerId', 'riderTag', 'activeBikeId', 'bestDrag402s', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidPlayerId(data.playerId)
+        && data.riderTag is string
+        && data.riderTag.size() >= 3
+        && data.riderTag.size() <= 24
+        && data.riderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && isValidBikeId(data.activeBikeId)
+        && (data.bestDrag402s is int || data.bestDrag402s is float)
+        && data.bestDrag402s >= 0
+        && data.bestDrag402s <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlayerDirectory(data, playerId) {
+      return data.keys().hasAll(['playerId', 'uid', 'riderTag', 'activeBikeId', 'updatedAt'])
+        && data.keys().hasOnly(['playerId', 'uid', 'riderTag', 'activeBikeId', 'updatedAt'])
+        && isValidPlayerId(data.playerId)
+        && data.playerId == playerId
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.riderTag is string
+        && data.riderTag.size() >= 3
+        && data.riderTag.size() <= 24
+        && data.riderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && isValidBikeId(data.activeBikeId)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendRequest(data, reqId) {
+      return data.keys().hasAll(['reqId', 'fromUid', 'fromPlayerId', 'fromRiderTag', 'toUid', 'toPlayerId', 'toRiderTag', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['reqId', 'fromUid', 'fromPlayerId', 'fromRiderTag', 'toUid', 'toPlayerId', 'toRiderTag', 'status', 'createdAt', 'updatedAt'])
+        && isValidFriendReqId(data.reqId)
+        && data.reqId == reqId
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && data.reqId == data.fromUid + '_to_' + data.toUid
+        && isValidPlayerId(data.fromPlayerId)
+        && isValidPlayerId(data.toPlayerId)
+        && data.fromRiderTag is string
+        && data.fromRiderTag.size() >= 3
+        && data.fromRiderTag.size() <= 24
+        && data.fromRiderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && data.toRiderTag is string
+        && data.toRiderTag.size() >= 3
+        && data.toRiderTag.size() <= 24
+        && data.toRiderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && data.status is string
+        && data.status.size() <= 16
+        && data.status in ['PENDING', 'ACCEPTED', 'DECLINED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendLink(data, uid, friendUid) {
+      return data.keys().hasAll(['uid', 'friendUid', 'playerId', 'riderTag', 'activeBikeId', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'friendUid', 'playerId', 'riderTag', 'activeBikeId', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidId(data.friendUid)
+        && data.uid == uid
+        && data.friendUid == friendUid
+        && data.uid != data.friendUid
+        && isValidPlayerId(data.playerId)
+        && data.riderTag is string
+        && data.riderTag.size() >= 3
+        && data.riderTag.size() <= 24
+        && data.riderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && isValidBikeId(data.activeBikeId)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPlayerPrivate(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoUrl', 'playerId', 'role', 'mcBalance', 'ownedBikes', 'syncedFromDevice', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoUrl', 'playerId', 'role', 'mcBalance', 'ownedBikes', 'syncedFromDevice', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.photoUrl is string
+        && data.photoUrl.size() <= 512
+        && isValidPlayerId(data.playerId)
+        && data.role is string
+        && data.role == 'player'
+        && data.mcBalance is int
+        && data.mcBalance >= 0
+        && data.mcBalance <= 100000000
+        && data.ownedBikes is list
+        && data.ownedBikes.size() >= 1
+        && data.ownedBikes.size() <= 32
+        && data.ownedBikes[0] is string
+        && data.ownedBikes[0].size() <= 32
+        && data.syncedFromDevice is string
+        && data.syncedFromDevice.size() >= 1
+        && data.syncedFromDevice.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMcLedgerEntry(data, uid, txId) {
+      return data.keys().hasAll(['txId', 'uid', 'playerId', 'txType', 'amount', 'balanceBefore', 'balanceAfter', 'description', 'sourceDevice', 'createdAt'])
+        && data.keys().hasOnly(['txId', 'uid', 'playerId', 'txType', 'amount', 'balanceBefore', 'balanceAfter', 'description', 'sourceDevice', 'createdAt'])
+        && isValidId(data.txId)
+        && data.txId == txId
+        && data.txId.size() >= 4
+        && data.txId.size() <= 64
+        && isValidId(data.uid)
+        && data.uid == uid
+        && isValidPlayerId(data.playerId)
+        && data.txType is string
+        && data.txType.size() <= 32
+        && (
+          (data.uid == request.auth.uid && data.txType in ['RACE_REWARD', 'BIKE_PURCHASE', 'PART_PURCHASE', 'PART_SALE', 'DAILY_BONUS', 'OFFLINE_SYNC'])
+          ||
+          (isAdmin() && data.txType in ['LOAD_VERIFIED', 'ADMIN_CORRECTION'])
+        )
+        && data.amount is int
+        && data.amount != 0
+        && data.amount >= -500000
+        && data.amount <= 500000
+        && data.balanceBefore is int
+        && data.balanceBefore >= 0
+        && data.balanceBefore <= 100000000
+        && data.balanceAfter is int
+        && data.balanceAfter >= 0
+        && data.balanceAfter <= 100000000
+        && data.balanceAfter == data.balanceBefore + data.amount
+        && data.description is string
+        && data.description.size() >= 2
+        && data.description.size() <= 120
+        && data.sourceDevice is string
+        && data.sourceDevice.size() >= 1
+        && data.sourceDevice.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInventoryItem(data, uid, itemId) {
+      return data.keys().hasAll(['itemId', 'uid', 'itemKind', 'category', 'displayName', 'priceMc', 'acquiredVia', 'txId', 'createdAt'])
+        && data.keys().hasOnly(['itemId', 'uid', 'itemKind', 'category', 'displayName', 'priceMc', 'acquiredVia', 'txId', 'createdAt'])
+        && isValidId(data.itemId)
+        && data.itemId == itemId
+        && data.itemId.size() >= 2
+        && data.itemId.size() <= 64
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && data.itemKind is string
+        && data.itemKind in ['BIKE', 'PART']
+        && ((data.itemKind == 'BIKE' && isValidBikeId(itemId)) || data.itemKind == 'PART')
+        && data.category is string
+        && data.category.size() >= 2
+        && data.category.size() <= 32
+        && data.displayName is string
+        && data.displayName.size() >= 2
+        && data.displayName.size() <= 80
+        && data.priceMc is int
+        && data.priceMc >= 0
+        && data.priceMc <= 500000
+        && data.acquiredVia is string
+        && data.acquiredVia in ['STARTER', 'DEALERSHIP', 'WORKSHOP']
+        && data.txId is string
+        && data.txId.size() <= 64
+        && data.createdAt is timestamp;
+    }
+
+    function isValidMatchLog(data, uid, matchId) {
+      return data.keys().hasAll([
+          'matchId', 'uid', 'playerId', 'mode', 'trackLabel', 'bikeId', 'roomCode',
+          'rank', 'playerCount', 'won', 'falseStart', 'elapsedTimeS', 'trapSpeedKmh',
+          'betMc', 'prizeMc', 'netMc', 'opponentsSummary', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'matchId', 'uid', 'playerId', 'mode', 'trackLabel', 'bikeId', 'roomCode',
+          'rank', 'playerCount', 'won', 'falseStart', 'elapsedTimeS', 'trapSpeedKmh',
+          'betMc', 'prizeMc', 'netMc', 'opponentsSummary', 'createdAt'
+        ])
+        && isValidId(data.matchId)
+        && data.matchId == matchId
+        && data.matchId.size() >= 4
+        && data.matchId.size() <= 64
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && isValidPlayerId(data.playerId)
+        && data.mode is string
+        && data.mode.size() <= 24
+        && data.mode in ['DRAG_SOLO', 'DRAG_LAN', 'DRAG_CLOUD', 'MOTOCROSS_SOLO', 'MOTOCROSS_LAN', 'MOTOCROSS_CLOUD', 'CIRCUIT_SOLO', 'CIRCUIT_LAN', 'CIRCUIT_CLOUD']
+        && data.trackLabel is string
+        && data.trackLabel.size() >= 2
+        && data.trackLabel.size() <= 64
+        && isValidBikeId(data.bikeId)
+        && data.roomCode is string
+        && data.roomCode.size() <= 16
+        && data.rank is int
+        && data.rank >= 1
+        && data.rank <= 16
+        && data.playerCount is int
+        && data.playerCount >= 1
+        && data.playerCount <= 16
+        && data.won is bool
+        && data.falseStart is bool
+        && (data.elapsedTimeS is int || data.elapsedTimeS is float)
+        && data.elapsedTimeS >= 0
+        && data.elapsedTimeS <= 3600
+        && (data.trapSpeedKmh is int || data.trapSpeedKmh is float)
+        && data.trapSpeedKmh >= 0
+        && data.trapSpeedKmh <= 400
+        && data.betMc is int
+        && data.betMc >= 0
+        && data.betMc <= 500000
+        && data.prizeMc is int
+        && data.prizeMc >= 0
+        && data.prizeMc <= 2000000
+        && data.netMc is int
+        && data.netMc >= -500000
+        && data.netMc <= 2000000
+        && data.opponentsSummary is string
+        && data.opponentsSummary.size() >= 1
+        && data.opponentsSummary.size() <= 160
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'role', 'grantedByUid', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'role', 'grantedByUid', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 254
+        && data.role is string
+        && data.role in ['admin', 'super_admin']
+        && isValidId(data.grantedByUid)
+        && data.grantedByUid == request.auth.uid
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRateVersion(data, versionId) {
+      return data.keys().hasAll(['versionId', 'versionNumber', 'phpToMcRate', 'minLoadPhp', 'maxLoadPhp', 'notes', 'createdByUid', 'createdByEmail', 'createdAt'])
+        && data.keys().hasOnly(['versionId', 'versionNumber', 'phpToMcRate', 'minLoadPhp', 'maxLoadPhp', 'notes', 'createdByUid', 'createdByEmail', 'createdAt'])
+        && isValidId(data.versionId)
+        && data.versionId == versionId
+        && data.versionId.size() >= 2
+        && data.versionId.size() <= 64
+        && data.versionNumber is int
+        && data.versionNumber >= 1
+        && data.versionNumber <= 100000
+        && data.phpToMcRate is int
+        && data.phpToMcRate >= 1
+        && data.phpToMcRate <= 10000
+        && data.minLoadPhp is int
+        && data.minLoadPhp >= 10
+        && data.maxLoadPhp is int
+        && data.maxLoadPhp >= data.minLoadPhp
+        && data.maxLoadPhp <= 100000
+        && data.notes is string
+        && data.notes.size() >= 2
+        && data.notes.size() <= 160
+        && isValidId(data.createdByUid)
+        && data.createdByUid == request.auth.uid
+        && data.createdByEmail is string
+        && data.createdByEmail == request.auth.token.email
+        && data.createdByEmail.size() <= 254
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActiveRateConfig(data) {
+      return data.keys().hasAll(['activeVersionId', 'versionNumber', 'phpToMcRate', 'minLoadPhp', 'maxLoadPhp', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['activeVersionId', 'versionNumber', 'phpToMcRate', 'minLoadPhp', 'maxLoadPhp', 'updatedByUid', 'updatedAt'])
+        && isValidId(data.activeVersionId)
+        && data.activeVersionId.size() >= 2
+        && data.activeVersionId.size() <= 64
+        && data.versionNumber is int
+        && data.versionNumber >= 1
+        && data.phpToMcRate is int
+        && data.phpToMcRate >= 1
+        && data.phpToMcRate <= 10000
+        && data.minLoadPhp is int
+        && data.minLoadPhp >= 10
+        && data.maxLoadPhp is int
+        && data.maxLoadPhp >= data.minLoadPhp
+        && data.maxLoadPhp <= 100000
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLoadRequest(data, requestId) {
+      return data.keys().hasAll(['requestId', 'uid', 'playerId', 'riderTag', 'paymentMethod', 'referenceNumber', 'phpAmount', 'rateVersionId', 'phpToMcRate', 'expectedMcAmount', 'status', 'reviewedByUid', 'reviewNote', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['requestId', 'uid', 'playerId', 'riderTag', 'paymentMethod', 'referenceNumber', 'phpAmount', 'rateVersionId', 'phpToMcRate', 'expectedMcAmount', 'status', 'reviewedByUid', 'reviewNote', 'createdAt', 'updatedAt'])
+        && isValidId(data.requestId)
+        && data.requestId == requestId
+        && data.requestId.size() >= 4
+        && data.requestId.size() <= 64
+        && isValidId(data.uid)
+        && isValidPlayerId(data.playerId)
+        && data.riderTag is string
+        && data.riderTag.size() >= 3
+        && data.riderTag.size() <= 24
+        && data.riderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && data.paymentMethod is string
+        && data.paymentMethod.size() <= 24
+        && data.paymentMethod in ['GCASH', 'MAYA', 'BANK_TRANSFER']
+        && data.referenceNumber is string
+        && data.referenceNumber.size() >= 4
+        && data.referenceNumber.size() <= 48
+        && data.referenceNumber.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.phpAmount is int
+        && data.phpAmount >= 20
+        && data.phpAmount <= 50000
+        && isValidId(data.rateVersionId)
+        && data.rateVersionId.size() >= 2
+        && data.rateVersionId.size() <= 64
+        && data.phpToMcRate is int
+        && data.phpToMcRate >= 1
+        && data.phpToMcRate <= 10000
+        && data.expectedMcAmount is int
+        && data.expectedMcAmount == data.phpAmount * data.phpToMcRate
+        && data.expectedMcAmount <= 500000
+        && data.status is string
+        && data.status.size() <= 20
+        && data.status in ['PENDING', 'APPROVED', 'REJECTED']
+        && data.reviewedByUid is string
+        && data.reviewedByUid.size() <= 128
+        && data.reviewNote is string
+        && data.reviewNote.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data, logId) {
+      return data.keys().hasAll(['logId', 'action', 'adminUid', 'adminEmail', 'targetUid', 'targetPlayerId', 'deltaMc', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['logId', 'action', 'adminUid', 'adminEmail', 'targetUid', 'targetPlayerId', 'deltaMc', 'summary', 'createdAt'])
+        && isValidId(data.logId)
+        && data.logId == logId
+        && data.logId.size() >= 4
+        && data.logId.size() <= 64
+        && data.action is string
+        && data.action.size() <= 32
+        && data.action in ['APPROVE_LOAD', 'REJECT_LOAD', 'PUBLISH_RATE', 'WALLET_CORRECTION', 'GRANT_ADMIN', 'REVOKE_ADMIN']
+        && isValidId(data.adminUid)
+        && data.adminUid == request.auth.uid
+        && data.adminEmail is string
+        && data.adminEmail == request.auth.token.email
+        && data.adminEmail.size() <= 254
+        && data.targetUid is string
+        && data.targetUid.size() <= 128
+        && data.targetPlayerId is string
+        && data.targetPlayerId.size() <= 32
+        && data.deltaMc is int
+        && data.deltaMc >= -500000
+        && data.deltaMc <= 500000
+        && data.summary is string
+        && data.summary.size() >= 2
+        && data.summary.size() <= 200
+        && data.createdAt is timestamp;
+    }
+
+    function isValidLeaderboardEntry(data, entryId) {
+      return data.keys().hasAll(['entryId', 'uid', 'playerId', 'riderTag', 'boardKey', 'bikeId', 'bestTimeS', 'trapSpeedKmh', 'reactionTimeS', 'sourceMode', 'verifiedRoomCode', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['entryId', 'uid', 'playerId', 'riderTag', 'boardKey', 'bikeId', 'bestTimeS', 'trapSpeedKmh', 'reactionTimeS', 'sourceMode', 'verifiedRoomCode', 'createdAt', 'updatedAt'])
+        && isValidId(data.entryId)
+        && data.entryId == entryId
+        && data.entryId.size() >= 4
+        && data.entryId.size() <= 128
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidPlayerId(data.playerId)
+        && data.riderTag is string
+        && data.riderTag.size() >= 3
+        && data.riderTag.size() <= 24
+        && data.riderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && isValidBoardKey(data.boardKey)
+        && isValidBikeId(data.bikeId)
+        && (data.bestTimeS is int || data.bestTimeS is float)
+        && data.bestTimeS >= 4.0
+        && data.bestTimeS <= 900.0
+        && (data.trapSpeedKmh is int || data.trapSpeedKmh is float)
+        && data.trapSpeedKmh >= 20.0
+        && data.trapSpeedKmh <= 280.0
+        && (data.reactionTimeS is int || data.reactionTimeS is float)
+        && data.reactionTimeS >= 0.0
+        && data.reactionTimeS <= 10.0
+        && data.sourceMode is string
+        && data.sourceMode.size() <= 24
+        && data.sourceMode in ['ONLINE_ROOM', 'SOLO_TRIAL', 'GODOT_SYNC']
+        && data.verifiedRoomCode is string
+        && data.verifiedRoomCode.size() <= 24
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMultiplayerRoom(data, roomId) {
+      return data.keys().hasAll(['roomId', 'roomCode', 'hostUid', 'hostPlayerId', 'hostRiderTag', 'mode', 'boardKey', 'trackLabel', 'distanceM', 'laps', 'isPrivate', 'maxPlayers', 'playerCount', 'betAmountMc', 'payoutMode', 'status', 'enetHost', 'enetPort', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['roomId', 'roomCode', 'hostUid', 'hostPlayerId', 'hostRiderTag', 'mode', 'boardKey', 'trackLabel', 'distanceM', 'laps', 'isPrivate', 'maxPlayers', 'playerCount', 'betAmountMc', 'payoutMode', 'status', 'enetHost', 'enetPort', 'createdAt', 'updatedAt'])
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && data.roomId.size() >= 4
+        && data.roomId.size() <= 64
+        && data.roomCode is string
+        && data.roomCode.size() >= 4
+        && data.roomCode.size() <= 12
+        && data.roomCode.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.hostUid)
+        && isValidPlayerId(data.hostPlayerId)
+        && data.hostRiderTag is string
+        && data.hostRiderTag.size() >= 3
+        && data.hostRiderTag.size() <= 24
+        && data.hostRiderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && data.mode is string
+        && data.mode.size() <= 24
+        && data.mode in ['DRAG_1V1', 'DRAG_ROOM', 'MOTOCROSS', 'CIRCUIT_GP']
+        && isValidBoardKey(data.boardKey)
+        && data.trackLabel is string
+        && data.trackLabel.size() >= 2
+        && data.trackLabel.size() <= 48
+        && data.distanceM is int
+        && data.distanceM >= 0
+        && data.distanceM <= 50000
+        && data.laps is int
+        && data.laps >= 1
+        && data.laps <= 25
+        && data.isPrivate is bool
+        && data.maxPlayers is int
+        && data.maxPlayers >= 2
+        && data.maxPlayers <= 8
+        && data.playerCount is int
+        && data.playerCount >= 1
+        && data.playerCount <= data.maxPlayers
+        && data.betAmountMc is int
+        && data.betAmountMc >= 0
+        && data.betAmountMc <= 500000
+        && data.payoutMode is string
+        && data.payoutMode.size() <= 16
+        && data.payoutMode in ['WINNER_ALL', 'TOP_2', 'TOP_3', 'TOP_4']
+        && data.status is string
+        && data.status.size() <= 20
+        && data.status in ['OPEN', 'COUNTDOWN', 'RACING', 'FINISHED', 'CLOSED']
+        && data.enetHost is string
+        && data.enetHost.size() <= 64
+        && data.enetPort is int
+        && data.enetPort >= 0
+        && data.enetPort <= 65535
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomPlayer(data, roomId, uid) {
+      return data.keys().hasAll([
+          'roomId', 'uid', 'playerId', 'riderTag', 'bikeId',
+          'primaryHex', 'accentHex', 'rimHex', 'livery',
+          'mcBalance', 'ready', 'mapLoaded', 'progressM', 'speedKmh', 'rpm', 'lap',
+          'posX', 'posY', 'posZ', 'yaw',
+          'finishTimeS', 'trapSpeedKmh', 'reactionTimeS', 'falseStart',
+          'joinedAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'roomId', 'uid', 'playerId', 'riderTag', 'bikeId',
+          'primaryHex', 'accentHex', 'rimHex', 'livery',
+          'mcBalance', 'ready', 'mapLoaded', 'progressM', 'speedKmh', 'rpm', 'lap',
+          'posX', 'posY', 'posZ', 'yaw',
+          'finishTimeS', 'trapSpeedKmh', 'reactionTimeS', 'falseStart',
+          'joinedAt', 'updatedAt'
+        ])
+        && isValidId(data.roomId)
+        && data.roomId == roomId
+        && isValidId(data.uid)
+        && data.uid == uid
+        && data.uid == request.auth.uid
+        && isValidPlayerId(data.playerId)
+        && data.riderTag is string
+        && data.riderTag.size() >= 3
+        && data.riderTag.size() <= 24
+        && data.riderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && isValidBikeId(data.bikeId)
+        && data.primaryHex is string && data.primaryHex.size() >= 3 && data.primaryHex.size() <= 12
+        && data.accentHex is string && data.accentHex.size() >= 3 && data.accentHex.size() <= 12
+        && data.rimHex is string && data.rimHex.size() >= 3 && data.rimHex.size() <= 12
+        && data.livery is int && data.livery >= 0 && data.livery <= 32
+        && data.mcBalance is int && data.mcBalance >= 0 && data.mcBalance <= 100000000
+        && data.ready is bool
+        && data.mapLoaded is bool
+        && (data.progressM is int || data.progressM is float) && data.progressM >= -500 && data.progressM <= 100000
+        && (data.speedKmh is int || data.speedKmh is float) && data.speedKmh >= -50 && data.speedKmh <= 400
+        && (data.rpm is int || data.rpm is float) && data.rpm >= 0 && data.rpm <= 25000
+        && data.lap is int && data.lap >= 1 && data.lap <= 50
+        && (data.posX is int || data.posX is float) && data.posX >= -20000 && data.posX <= 20000
+        && (data.posY is int || data.posY is float) && data.posY >= -2000 && data.posY <= 5000
+        && (data.posZ is int || data.posZ is float) && data.posZ >= -20000 && data.posZ <= 20000
+        && (data.yaw is int || data.yaw is float) && data.yaw >= -100 && data.yaw <= 100
+        && (data.finishTimeS is int || data.finishTimeS is float) && data.finishTimeS >= 0 && data.finishTimeS <= 3600
+        && (data.trapSpeedKmh is int || data.trapSpeedKmh is float) && data.trapSpeedKmh >= 0 && data.trapSpeedKmh <= 400
+        && (data.reactionTimeS is int || data.reactionTimeS is float) && data.reactionTimeS >= 0 && data.reactionTimeS <= 60
+        && data.falseStart is bool
+        && data.joinedAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRoomInvite(data, inviteId) {
+      return data.keys().hasAll([
+          'inviteId', 'roomId', 'roomCode', 'fromUid', 'fromPlayerId', 'fromRiderTag',
+          'toUid', 'trackLabel', 'mode', 'betAmountMc', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'inviteId', 'roomId', 'roomCode', 'fromUid', 'fromPlayerId', 'fromRiderTag',
+          'toUid', 'trackLabel', 'mode', 'betAmountMc', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidFriendReqId(data.inviteId)
+        && data.inviteId == inviteId
+        && isValidId(data.roomId)
+        && data.roomCode is string
+        && data.roomCode.size() >= 4
+        && data.roomCode.size() <= 12
+        && data.roomCode.matches('^[A-Z0-9\\-]+$')
+        && isValidId(data.fromUid)
+        && isValidId(data.toUid)
+        && data.fromUid != data.toUid
+        && isValidPlayerId(data.fromPlayerId)
+        && data.fromRiderTag is string
+        && data.fromRiderTag.size() >= 3
+        && data.fromRiderTag.size() <= 24
+        && data.fromRiderTag.matches('^[a-zA-Z0-9 _\\-]+$')
+        && data.trackLabel is string
+        && data.trackLabel.size() >= 2
+        && data.trackLabel.size() <= 48
+        && data.mode is string
+        && data.mode in ['DRAG_1V1', 'DRAG_ROOM', 'MOTOCROSS', 'CIRCUIT_GP']
+        && data.betAmountMc is int
+        && data.betAmountMc >= 0
+        && data.betAmountMc <= 500000
+        && data.status is string
+        && data.status.size() <= 16
+        && data.status in ['PENDING', 'ACCEPTED', 'DECLINED']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReleaseConfig(data, docId) {
+      return data.keys().hasAll(['docId', 'versionLabel', 'apkUrl', 'testerNotes', 'updatedByUid', 'updatedAt'])
+        && data.keys().hasOnly(['docId', 'versionLabel', 'apkUrl', 'testerNotes', 'updatedByUid', 'updatedAt'])
+        && data.docId is string
+        && data.docId == 'android'
+        && data.docId == docId
+        && data.versionLabel is string
+        && data.versionLabel.size() >= 1
+        && data.versionLabel.size() <= 32
+        && data.versionLabel.matches('^[a-zA-Z0-9._\\- ]+$')
+        && data.apkUrl is string
+        && data.apkUrl.size() <= 512
+        && (data.apkUrl == '' || data.apkUrl.matches('^https://.*'))
+        && data.testerNotes is string
+        && data.testerNotes.size() <= 240
+        && isValidId(data.updatedByUid)
+        && data.updatedByUid == request.auth.uid
+        && data.updatedAt is timestamp;
+    }
+
+    match /players_public/{uid} {
+      allow get: if isSignedIn() && isValidId(uid);
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isOwner(uid)
+        && isValidId(uid)
+        && isValidPlayerPublic(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isOwner(uid)
+        && isValidId(uid)
+        && isValidPlayerPublic(incoming())
+        && incoming().uid == existing().uid
+        && incoming().playerId == existing().playerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['riderTag', 'activeBikeId', 'bestDrag402s', 'updatedAt']);
+      allow delete: if false;
+
+      match /friends/{friendUid} {
+        allow get: if isVerified() && isValidId(uid) && isValidId(friendUid) && (isOwner(uid) || isOwner(friendUid) || isAdmin());
+        allow list: if isVerified() && (resource.data.uid == request.auth.uid || resource.data.friendUid == request.auth.uid || isAdmin());
+        allow create: if isVerified()
+          && isValidId(uid)
+          && isValidId(friendUid)
+          && uid != friendUid
+          && isValidFriendLink(incoming(), uid, friendUid)
+          && incoming().createdAt == request.time
+          && (
+            (isOwner(uid)
+              && existsAfter(/databases/$(database)/documents/friend_requests/$(friendUid + '_to_' + uid))
+              && get(/databases/$(database)/documents/friend_requests/$(friendUid + '_to_' + uid)).data.status == 'PENDING'
+              && getAfter(/databases/$(database)/documents/friend_requests/$(friendUid + '_to_' + uid)).data.status == 'ACCEPTED')
+            ||
+            (isOwner(friendUid)
+              && existsAfter(/databases/$(database)/documents/friend_requests/$(uid + '_to_' + friendUid))
+              && get(/databases/$(database)/documents/friend_requests/$(uid + '_to_' + friendUid)).data.status == 'PENDING'
+              && getAfter(/databases/$(database)/documents/friend_requests/$(uid + '_to_' + friendUid)).data.status == 'ACCEPTED')
+          );
+        allow update: if false;
+        allow delete: if isVerified() && isValidId(uid) && isValidId(friendUid) && (isOwner(uid) || isOwner(friendUid) || isAdmin());
+      }
+    }
+
+    match /player_directory/{playerId} {
+      allow get: if isVerified() && isValidPlayerId(playerId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidPlayerId(playerId)
+        && isValidPlayerDirectory(incoming(), playerId)
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/players_public/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/players_public/$(request.auth.uid)).data.playerId == playerId;
+      allow update: if isVerified()
+        && isValidPlayerId(playerId)
+        && isValidPlayerDirectory(incoming(), playerId)
+        && isOwner(existing().uid)
+        && incoming().uid == existing().uid
+        && incoming().playerId == existing().playerId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['riderTag', 'activeBikeId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /friend_requests/{reqId} {
+      allow get: if isVerified()
+        && isValidFriendReqId(reqId)
+        && (
+          (resource == null && (reqId.matches('^' + request.auth.uid + '_to_.*') || reqId.matches('.*_to_' + request.auth.uid + '$')))
+          || (resource != null && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid))
+          || isAdmin()
+        );
+      allow list: if isVerified() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidFriendReqId(reqId)
+        && isValidFriendRequest(incoming(), reqId)
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'PENDING'
+        && exists(/databases/$(database)/documents/players_public/$(incoming().toUid))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidFriendReqId(reqId)
+        && isValidFriendRequest(incoming(), reqId)
+        && existing().status == 'PENDING'
+        && incoming().reqId == existing().reqId
+        && incoming().fromUid == existing().fromUid
+        && incoming().fromPlayerId == existing().fromPlayerId
+        && incoming().fromRiderTag == existing().fromRiderTag
+        && incoming().toUid == existing().toUid
+        && incoming().toPlayerId == existing().toPlayerId
+        && incoming().toRiderTag == existing().toRiderTag
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+        && (
+          (isOwner(existing().toUid) && incoming().status in ['ACCEPTED', 'DECLINED'])
+          ||
+          (isOwner(existing().fromUid) && incoming().status == 'DECLINED')
+        );
+      allow delete: if isVerified()
+        && isValidFriendReqId(reqId)
+        && (isOwner(existing().fromUid) || isOwner(existing().toUid) || isAdmin());
+    }
+
+    match /players_private/{uid} {
+      allow get: if isVerified() && (isOwner(uid) || isAdmin()) && isValidId(uid);
+      allow list: if false;
+      allow create: if isVerified()
+        && isOwner(uid)
+        && isValidId(uid)
+        && isValidPlayerPrivate(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().email == request.auth.token.email
+        && incoming().role == 'player'
+        && incoming().ownedBikes.hasOnly(['kalye_125', 'aero_155', 'bullets_150', 'mx_250', 'gp_150'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(uid)
+        && isValidPlayerPrivate(incoming())
+        && incoming().uid == existing().uid
+        && incoming().playerId == existing().playerId
+        && incoming().role == existing().role
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(uid) && incoming().mcBalance == existing().mcBalance
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoUrl', 'syncedFromDevice', 'updatedAt']))
+          ||
+          (isOwner(uid)
+            && incoming().mcBalance < existing().mcBalance
+            && existing().mcBalance - incoming().mcBalance <= 500000
+            && incoming().diff(existing()).affectedKeys().hasOnly(['mcBalance', 'ownedBikes', 'syncedFromDevice', 'updatedAt']))
+          ||
+          ((isOwner(uid) || isAdmin())
+            && incoming().mcBalance != existing().mcBalance
+            && incoming().mcBalance - existing().mcBalance >= -500000
+            && incoming().mcBalance - existing().mcBalance <= 500000
+            && incoming().diff(existing()).affectedKeys().hasOnly(['mcBalance', 'syncedFromDevice', 'updatedAt']))
+        );
+      allow delete: if false;
+
+      match /mc_ledger/{txId} {
+        allow get: if isVerified() && (isOwner(uid) || isAdmin()) && isValidId(uid) && isValidId(txId);
+        allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+        allow create: if isVerified()
+          && (isOwner(uid) || isAdmin())
+          && isValidId(uid)
+          && isValidId(txId)
+          && isValidMcLedgerEntry(incoming(), uid, txId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/players_private/$(uid))
+          && get(/databases/$(database)/documents/players_private/$(uid)).data.mcBalance == incoming().balanceBefore
+          && get(/databases/$(database)/documents/players_private/$(uid)).data.playerId == incoming().playerId
+          && getAfter(/databases/$(database)/documents/players_private/$(uid)).data.mcBalance == incoming().balanceAfter;
+        allow update: if false;
+        allow delete: if false;
+      }
+
+      match /inventory/{itemId} {
+        allow get: if isVerified() && (isOwner(uid) || isAdmin()) && isValidId(uid) && isValidId(itemId);
+        allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+        allow create: if isVerified()
+          && isOwner(uid)
+          && isValidId(uid)
+          && isValidId(itemId)
+          && isValidInventoryItem(incoming(), uid, itemId)
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/players_private/$(uid))
+          && (
+            (incoming().acquiredVia == 'STARTER'
+              && incoming().itemKind == 'BIKE'
+              && isStarterBikeId(itemId)
+              && incoming().priceMc == 0
+              && incoming().txId == '')
+            ||
+            (incoming().acquiredVia in ['DEALERSHIP', 'WORKSHOP']
+              && incoming().priceMc > 0
+              && isValidId(incoming().txId)
+              && incoming().txId.size() >= 4
+              && existsAfter(/databases/$(database)/documents/players_private/$(uid)/mc_ledger/$(incoming().txId))
+              && getAfter(/databases/$(database)/documents/players_private/$(uid)/mc_ledger/$(incoming().txId)).data.amount == -incoming().priceMc
+              && getAfter(/databases/$(database)/documents/players_private/$(uid)).data.mcBalance == get(/databases/$(database)/documents/players_private/$(uid)).data.mcBalance - incoming().priceMc)
+          );
+        allow update: if false;
+        allow delete: if isVerified()
+          && isOwner(uid)
+          && isValidId(uid)
+          && isValidId(itemId)
+          && existing().itemKind == 'PART'
+          && existing().priceMc > 0
+          && exists(/databases/$(database)/documents/players_private/$(uid))
+          && getAfter(/databases/$(database)/documents/players_private/$(uid)).data.mcBalance > get(/databases/$(database)/documents/players_private/$(uid)).data.mcBalance
+          && getAfter(/databases/$(database)/documents/players_private/$(uid)).data.mcBalance <= get(/databases/$(database)/documents/players_private/$(uid)).data.mcBalance + existing().priceMc;
+      }
+
+      match /match_logs/{matchId} {
+        allow get: if isVerified() && (isOwner(uid) || isAdmin()) && isValidId(uid) && isValidId(matchId);
+        allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+        allow create: if isVerified()
+          && isOwner(uid)
+          && isValidId(uid)
+          && isValidId(matchId)
+          && isValidMatchLog(incoming(), uid, matchId)
+          && incoming().createdAt == request.time;
+        allow update: if isVerified()
+          && isOwner(uid)
+          && isValidId(uid)
+          && isValidId(matchId)
+          && isValidMatchLog(incoming(), uid, matchId)
+          && incoming().matchId == existing().matchId
+          && incoming().uid == existing().uid
+          && incoming().playerId == existing().playerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['rank', 'won', 'prizeMc', 'netMc', 'opponentsSummary']);
+        allow delete: if false;
+      }
+    }
+
+    match /admins/{uid} {
+      allow get: if isVerified() && (isOwner(uid) || isAdmin()) && isValidId(uid);
+      allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isSuperAdmin()
+        && isValidId(uid)
+        && isValidAdminUser(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSuperAdmin()
+        && isValidId(uid)
+        && isValidAdminUser(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role', 'grantedByUid', 'updatedAt']);
+      allow delete: if isSuperAdmin() && isValidId(uid);
+    }
+
+    match /economy_rate_versions/{versionId} {
+      allow get: if isVerified() && isValidId(versionId);
+      allow list: if isVerified() && resource.data.versionNumber >= 1;
+      allow create: if isAdmin()
+        && isValidId(versionId)
+        && isValidRateVersion(incoming(), versionId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /economy_config/{docId} {
+      allow get: if isVerified() && docId == 'active';
+      allow list: if false;
+      allow create: if isAdmin()
+        && docId == 'active'
+        && isValidActiveRateConfig(incoming())
+        && existsAfter(/databases/$(database)/documents/economy_rate_versions/$(incoming().activeVersionId))
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && docId == 'active'
+        && isValidActiveRateConfig(incoming())
+        && existsAfter(/databases/$(database)/documents/economy_rate_versions/$(incoming().activeVersionId))
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['activeVersionId', 'versionNumber', 'phpToMcRate', 'minLoadPhp', 'maxLoadPhp', 'updatedByUid', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /load_requests/{requestId} {
+      allow get: if isVerified() && isValidId(requestId) && ((resource != null && existing().uid == request.auth.uid) || isAdmin());
+      allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(requestId)
+        && isValidLoadRequest(incoming(), requestId)
+        && incoming().uid == request.auth.uid
+        && incoming().status == 'PENDING'
+        && incoming().reviewedByUid == ''
+        && incoming().reviewNote == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/economy_rate_versions/$(incoming().rateVersionId))
+        && get(/databases/$(database)/documents/economy_rate_versions/$(incoming().rateVersionId)).data.phpToMcRate == incoming().phpToMcRate;
+      allow update: if isAdmin()
+        && isValidId(requestId)
+        && existing().status == 'PENDING'
+        && isValidLoadRequest(incoming(), requestId)
+        && incoming().status in ['APPROVED', 'REJECTED']
+        && incoming().reviewedByUid == request.auth.uid
+        && incoming().requestId == existing().requestId
+        && incoming().uid == existing().uid
+        && incoming().playerId == existing().playerId
+        && incoming().riderTag == existing().riderTag
+        && incoming().paymentMethod == existing().paymentMethod
+        && incoming().referenceNumber == existing().referenceNumber
+        && incoming().phpAmount == existing().phpAmount
+        && incoming().rateVersionId == existing().rateVersionId
+        && incoming().phpToMcRate == existing().phpToMcRate
+        && incoming().expectedMcAmount == existing().expectedMcAmount
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedByUid', 'reviewNote', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /admin_audit_logs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isVerified() && isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAuditLog(incoming(), logId)
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if false;
+    }
+
+    match /leaderboard_entries/{entryId} {
+      allow get: if isVerified() && isValidId(entryId);
+      allow list: if isVerified() && isValidBoardKey(resource.data.boardKey);
+      allow create: if isVerified()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming(), entryId)
+        && entryId == request.auth.uid + '_' + incoming().boardKey
+        && exists(/databases/$(database)/documents/players_public/$(request.auth.uid))
+        && get(/databases/$(database)/documents/players_public/$(request.auth.uid)).data.playerId == incoming().playerId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(entryId)
+        && isValidLeaderboardEntry(incoming(), entryId)
+        && incoming().entryId == existing().entryId
+        && incoming().uid == existing().uid
+        && incoming().playerId == existing().playerId
+        && incoming().boardKey == existing().boardKey
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().uid)
+            && incoming().bestTimeS < existing().bestTimeS
+            && incoming().diff(existing()).affectedKeys().hasOnly(['riderTag', 'bikeId', 'bestTimeS', 'trapSpeedKmh', 'reactionTimeS', 'sourceMode', 'verifiedRoomCode', 'updatedAt']))
+          ||
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['riderTag', 'bikeId', 'bestTimeS', 'trapSpeedKmh', 'reactionTimeS', 'sourceMode', 'verifiedRoomCode', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(entryId);
+    }
+
+    match /multiplayer_rooms/{roomId} {
+      allow get: if isVerified() && isValidId(roomId);
+      allow list: if isVerified() && (resource.data.isPrivate == false || resource.data.hostUid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(roomId)
+        && isValidMultiplayerRoom(incoming(), roomId)
+        && incoming().hostUid == request.auth.uid
+        && incoming().status == 'OPEN'
+        && exists(/databases/$(database)/documents/players_public/$(request.auth.uid))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(roomId)
+        && isValidMultiplayerRoom(incoming(), roomId)
+        && existing().status != 'CLOSED'
+        && incoming().roomId == existing().roomId
+        && incoming().roomCode == existing().roomCode
+        && incoming().hostUid == existing().hostUid
+        && incoming().hostPlayerId == existing().hostPlayerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(existing().hostUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['hostRiderTag', 'mode', 'boardKey', 'trackLabel', 'distanceM', 'laps', 'isPrivate', 'maxPlayers', 'playerCount', 'betAmountMc', 'payoutMode', 'status', 'enetHost', 'enetPort', 'updatedAt']))
+          ||
+          isAdmin()
+        );
+      allow delete: if isVerified() && isValidId(roomId) && (isOwner(existing().hostUid) || isAdmin());
+
+      match /players/{uid} {
+        allow get: if isVerified() && isValidId(roomId) && isValidId(uid);
+        allow list: if isVerified() && isValidId(roomId) && (resource.data.roomId == roomId || resource.data.uid == request.auth.uid || isAdmin());
+        allow create: if isVerified()
+          && isOwner(uid)
+          && isValidId(roomId)
+          && isValidId(uid)
+          && isValidRoomPlayer(incoming(), roomId, uid)
+          && existsAfter(/databases/$(database)/documents/multiplayer_rooms/$(roomId))
+          && getAfter(/databases/$(database)/documents/multiplayer_rooms/$(roomId)).data.status == 'OPEN'
+          && incoming().joinedAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isOwner(uid)
+          && isValidId(roomId)
+          && isValidId(uid)
+          && isValidRoomPlayer(incoming(), roomId, uid)
+          && exists(/databases/$(database)/documents/multiplayer_rooms/$(roomId))
+          && get(/databases/$(database)/documents/multiplayer_rooms/$(roomId)).data.status != 'CLOSED'
+          && incoming().roomId == existing().roomId
+          && incoming().uid == existing().uid
+          && incoming().playerId == existing().playerId
+          && incoming().joinedAt == existing().joinedAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'riderTag', 'bikeId', 'primaryHex', 'accentHex', 'rimHex', 'livery',
+            'mcBalance', 'ready', 'mapLoaded', 'progressM', 'speedKmh', 'rpm', 'lap',
+            'posX', 'posY', 'posZ', 'yaw',
+            'finishTimeS', 'trapSpeedKmh', 'reactionTimeS', 'falseStart', 'updatedAt'
+          ]);
+        allow delete: if isVerified()
+          && isValidId(roomId)
+          && isValidId(uid)
+          && (
+            isOwner(uid)
+            || isAdmin()
+            || (exists(/databases/$(database)/documents/multiplayer_rooms/$(roomId))
+              && isOwner(get(/databases/$(database)/documents/multiplayer_rooms/$(roomId)).data.hostUid))
+          );
+      }
+    }
+
+    match /room_invites/{inviteId} {
+      allow get: if isVerified()
+        && isValidFriendReqId(inviteId)
+        && ((resource != null && (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid)) || isAdmin());
+      allow list: if isVerified() && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidFriendReqId(inviteId)
+        && isValidRoomInvite(incoming(), inviteId)
+        && incoming().fromUid == request.auth.uid
+        && incoming().status == 'PENDING'
+        && exists(/databases/$(database)/documents/multiplayer_rooms/$(incoming().roomId))
+        && exists(/databases/$(database)/documents/players_public/$(incoming().toUid))
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidFriendReqId(inviteId)
+        && isValidRoomInvite(incoming(), inviteId)
+        && existing().status == 'PENDING'
+        && isOwner(existing().toUid)
+        && incoming().status in ['ACCEPTED', 'DECLINED']
+        && incoming().inviteId == existing().inviteId
+        && incoming().roomId == existing().roomId
+        && incoming().roomCode == existing().roomCode
+        && incoming().fromUid == existing().fromUid
+        && incoming().fromPlayerId == existing().fromPlayerId
+        && incoming().fromRiderTag == existing().fromRiderTag
+        && incoming().toUid == existing().toUid
+        && incoming().trackLabel == existing().trackLabel
+        && incoming().mode == existing().mode
+        && incoming().betAmountMc == existing().betAmountMc
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerified()
+        && isValidFriendReqId(inviteId)
+        && (isOwner(existing().fromUid) || isOwner(existing().toUid) || isAdmin());
+    }
+
+    match /release_config/{docId} {
+      allow get: if isVerified() && docId == 'android';
+      allow list: if false;
+      allow create: if isAdmin()
+        && docId == 'android'
+        && isValidReleaseConfig(incoming(), docId)
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && docId == 'android'
+        && isValidReleaseConfig(incoming(), docId)
+        && incoming().docId == existing().docId
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['versionLabel', 'apkUrl', 'testerNotes', 'updatedByUid', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}
